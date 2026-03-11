@@ -180,7 +180,20 @@ defmodule Pigeon.FCM do
   end
 
   def handle_info(msg, state) do
-    Pigeon.HTTP.handle_info(msg, state, &handle_response/1)
+    {:noreply, state} = Pigeon.HTTP.handle_info(msg, state, &handle_response/1)
+
+    if !Mint.HTTP.open?(state.socket) do
+      case connect_socket(state.config) do
+        {:ok, socket} ->
+          Configurable.schedule_ping(config)
+          {:noreply, %{state | socket: socket}}
+
+        {:error, reason} ->
+          {:stop, reason}
+      end
+    else
+      {:noreply, state}
+    end
   end
 
   @spec handle_response(Request.t()) :: :ok
